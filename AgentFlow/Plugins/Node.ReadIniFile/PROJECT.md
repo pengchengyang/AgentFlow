@@ -4,7 +4,9 @@
 
 `Node.ReadIniFile` reads one INI file and publishes its contents as compact JSON. It supports
 both section-content INI files such as the existing `UserSettings.ini` format and standard
-`SECTION` plus `KEY=VALUE` files without requiring a parser-mode parameter.
+`SECTION` plus `KEY=VALUE` files without requiring a parser-mode parameter. The INI parser
+(`IniFileParser` / `IniFileParseResult`) lives in `AgentFlow.Contracts` and is shared with
+other INI-consuming plugins.
 
 A runtime path received on `input_string_path` has priority over the configured `IniPath`
 parameter.

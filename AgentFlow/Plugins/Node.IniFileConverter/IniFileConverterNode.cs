@@ -5,6 +5,7 @@
 // -----------------------------------------------------------------------
 
 using System.Text;
+using System.Text.Json;
 using AgentFlow.Contracts;
 using Microsoft.Extensions.Logging;
 
@@ -18,6 +19,12 @@ namespace Node.IniFileConverter;
 /// replacing an existing destination. Output pins publish only after conversion, and
 /// only when connected, using the full absolute path.
 /// </summary>
+/// <remarks>
+/// Optional <c>RwiPath</c> and <c>IniPath</c> parameters are static absolute paths resolved
+/// once at <see cref="Run"/>: the file is read, parsed to the same INI JSON shape emitted by
+/// Node.ReadIniFile, and published through <see cref="_jsonOutputPin"/>. The parameter path
+/// chain does not write a conversion file or publish a path output.
+/// </remarks>
 public sealed class IniFileConverterNode : BaseNode
 {
     private const string RwiExtension = ".rwi";
@@ -34,6 +41,9 @@ public sealed class IniFileConverterNode : BaseNode
 
     private readonly BasePin _rwiOutputPin =
         new("output_path_rwi", DataType.STRING, PinDirection.Output);
+
+    private readonly BasePin _jsonOutputPin =
+        new("output_string_json", DataType.STRING, PinDirection.Output);
 
     private ILogger? _logger;
 
@@ -54,11 +64,26 @@ public sealed class IniFileConverterNode : BaseNode
         AddInputPin(_iniInputPin);
         AddOutputPin(_iniOutputPin);
         AddOutputPin(_rwiOutputPin);
+        AddOutputPin(_jsonOutputPin);
+    }
+
+    protected override void AddParam()
+    {
+        base.AddParam();
+        AddParameter(new NodeParameter(
+            "RwiPath", typeof(string), string.Empty, isEditable: true,
+            group: "General", zone: "IniConverterZone"));
+        AddParameter(new NodeParameter(
+            "IniPath", typeof(string), string.Empty, isEditable: true,
+            group: "General", zone: "IniConverterZone"));
     }
 
     public override void Configure(IReadOnlyDictionary<string, object?> parameters)
     {
-        // This converter has no configurable parameters.
+        if (parameters.TryGetValue("RwiPath", out var rwi))
+            Param("RwiPath").Value = ParameterValues.GetString(rwi, string.Empty) ?? string.Empty;
+        if (parameters.TryGetValue("IniPath", out var ini))
+            Param("IniPath").Value = ParameterValues.GetString(ini, string.Empty) ?? string.Empty;
     }
 
     public override Task Initialize(INodeContext context, CancellationToken ct = default)
@@ -71,6 +96,10 @@ public sealed class IniFileConverterNode : BaseNode
     {
         _logger = context.Logger;
         Running = true;
+
+        TryPublishFromParameterPath("RwiPath", isRwi: true);
+        TryPublishFromParameterPath("IniPath", isRwi: false);
+
         _logger?.LogTrace("Ini File Converter is running.");
         return Task.CompletedTask;
     }
@@ -124,6 +153,7 @@ public sealed class IniFileConverterNode : BaseNode
             fullRwiPath,
             iniPath);
         PublishPath(_iniOutputPin, iniPath, "decrypted INI path");
+        PublishJsonFromIni(ini, $"decrypted RWI {fullRwiPath}");
     }
 
     private void ConvertIniToRwi(string iniPath)
@@ -141,6 +171,46 @@ public sealed class IniFileConverterNode : BaseNode
             fullIniPath,
             rwiPath);
         PublishPath(_rwiOutputPin, rwiPath, "encrypted RWI path");
+        PublishJsonFromIni(ini, $"INI file {fullIniPath}");
+    }
+
+    /// <summary>
+    /// Resolves a configured parameter path once at <see cref="Run"/>. The file is read and
+    /// parsed to settings JSON only; no conversion file is written and no path pin fires.
+    /// Failures are logged and leave the node running.
+    /// </summary>
+    private void TryPublishFromParameterPath(string paramName, bool isRwi)
+    {
+        var path = ParameterValues.GetString(Param(paramName).Value);
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        try
+        {
+            var fullPath = Path.GetFullPath(path.Trim());
+            if (isRwi)
+            {
+                EnsureFile(fullPath, RwiExtension);
+                var ini = WorkflowFileCrypto.Decrypt(File.ReadAllBytes(fullPath));
+                ValidateIni(ini, fullPath);
+                PublishJsonFromIni(ini, $"parameter RWI file {fullPath}");
+            }
+            else
+            {
+                EnsureFile(fullPath, IniExtension);
+                var ini = File.ReadAllText(fullPath, Encoding.UTF8);
+                ValidateIni(ini, fullPath);
+                PublishJsonFromIni(ini, $"parameter INI file {fullPath}");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(
+                ex,
+                "Ini File Converter failed to publish settings JSON from parameter {Parameter}: {Message}",
+                paramName,
+                ex.Message);
+        }
     }
 
     private void PublishPath(BasePin outputPin, string path, string operation)
@@ -157,6 +227,44 @@ public sealed class IniFileConverterNode : BaseNode
         var sample = StringSample.CreateSample();
         sample.SetValue(path, outputPin.Name);
         outputPin.SendSampleWithDispatchLog(sample, operation);
+    }
+
+    /// <summary>
+    /// Parses INI plain text into the shared ReadIniFile JSON shape and publishes it through
+    /// <see cref="_jsonOutputPin"/>. Parse failures are logged and do not stop the node.
+    /// </summary>
+    private void PublishJsonFromIni(string iniText, string source)
+    {
+        if (!IniFileParser.TryParse(iniText, out var parsed, out var parseError))
+        {
+            _logger?.LogError(
+                "Ini File Converter failed to parse INI from {Source}: {Error}.",
+                source,
+                parseError);
+            return;
+        }
+
+        foreach (var warning in parsed.Warnings)
+        {
+            _logger?.LogWarning(
+                "Ini File Converter parsed {Source} with warning: {Warning}.",
+                source,
+                warning);
+        }
+
+        var json = JsonSerializer.Serialize(parsed.Values);
+        if (_jsonOutputPin.TargetCount == 0)
+        {
+            _logger?.LogWarning(
+                "Ini File Converter generated settings JSON for {Source}, but output pin {Pin} is not connected.",
+                source,
+                _jsonOutputPin.Name);
+            return;
+        }
+
+        var sample = StringSample.CreateSample();
+        sample.SetValue(json, _jsonOutputPin.Name);
+        _jsonOutputPin.SendSampleWithDispatchLog(sample, $"settings JSON from {source}");
     }
 
     private static void EnsureFile(string path, string expectedExtension)
@@ -204,4 +312,6 @@ public sealed class IniFileConverterNode : BaseNode
         File.WriteAllBytes(temp, payload);
         File.Move(temp, path, overwrite: true);
     }
+
+    private NodeParameter Param(string name) => NodeParameters.First(p => p.Name == name);
 }
