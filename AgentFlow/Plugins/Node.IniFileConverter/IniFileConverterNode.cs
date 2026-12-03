@@ -7,6 +7,9 @@
 using System.Text;
 using System.Text.Json;
 using AgentFlow.Contracts;
+using AgentFlow.Shared.RTS.CFG.Broadcasts;
+using BroadcastKit;
+using BroadcastKit.Contracts;
 using Microsoft.Extensions.Logging;
 
 namespace Node.IniFileConverter;
@@ -23,7 +26,10 @@ namespace Node.IniFileConverter;
 /// Optional <c>RwiPath</c> and <c>IniPath</c> parameters are static absolute paths resolved
 /// once at <see cref="Run"/>: the file is read, parsed to the same INI JSON shape emitted by
 /// Node.ReadIniFile, and published through <see cref="_jsonOutputPin"/>. The parameter path
-/// chain does not write a conversion file or publish a path output.
+/// chain does not write a conversion file or publish a path output. Whenever settings JSON
+/// is produced (from a parameter path or from a path received on an input pin) it is also
+/// broadcast on <see cref="CFGBroadcastSubscriptions.CFGIniFileSettings"/>, regardless of
+/// whether any subscriber exists.
 /// </remarks>
 public sealed class IniFileConverterNode : BaseNode
 {
@@ -46,6 +52,8 @@ public sealed class IniFileConverterNode : BaseNode
         new("output_string_json", DataType.STRING, PinDirection.Output);
 
     private ILogger? _logger;
+
+    private ITopicBus? _topicBus;
 
     public IniFileConverterNode()
     {
@@ -89,12 +97,14 @@ public sealed class IniFileConverterNode : BaseNode
     public override Task Initialize(INodeContext context, CancellationToken ct = default)
     {
         _logger = context.Logger;
+        _topicBus = ResolveTopicBus(context);
         return Task.CompletedTask;
     }
 
     public override Task Run(INodeContext context, CancellationToken ct = default)
     {
         _logger = context.Logger;
+        _topicBus = ResolveTopicBus(context);
         Running = true;
 
         TryPublishFromParameterPath("RwiPath", isRwi: true);
@@ -107,6 +117,7 @@ public sealed class IniFileConverterNode : BaseNode
     public override Task Stop(INodeContext context, CancellationToken ct = default)
     {
         Running = false;
+        _topicBus = null;
         _logger = null;
         return Task.CompletedTask;
     }
@@ -253,6 +264,10 @@ public sealed class IniFileConverterNode : BaseNode
         }
 
         var json = JsonSerializer.Serialize(parsed.Values);
+
+        // The settings JSON is always broadcast, regardless of whether any subscriber exists.
+        _ = BroadcastSettingsAsync(json, source);
+
         if (_jsonOutputPin.TargetCount == 0)
         {
             _logger?.LogWarning(
@@ -266,6 +281,38 @@ public sealed class IniFileConverterNode : BaseNode
         sample.SetValue(json, _jsonOutputPin.Name);
         _jsonOutputPin.SendSampleWithDispatchLog(sample, $"settings JSON from {source}");
     }
+
+    private async Task BroadcastSettingsAsync(string json, string source)
+    {
+        try
+        {
+            var sample = StringSample.CreateSample();
+            sample.SetValue(json, "json");
+
+            await (_topicBus ?? TopicBus.Instance).PublishAsync(
+                CFGBroadcastSubscriptions.CFGIniFileSettings,
+                BroadcastTopicMessage.FromSample(sample),
+                ct: CancellationToken.None).ConfigureAwait(false);
+
+            _logger?.LogInformation(
+                "Ini File Converter broadcast settings JSON from {Source} on {Topic}; length={Length}.",
+                source,
+                CFGBroadcastSubscriptions.CFGIniFileSettings,
+                json.Length);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(
+                ex,
+                "Ini File Converter failed to broadcast settings JSON from {Source} on {Topic}: {Message}",
+                source,
+                CFGBroadcastSubscriptions.CFGIniFileSettings,
+                ex.Message);
+        }
+    }
+
+    private static ITopicBus ResolveTopicBus(INodeContext context) =>
+        context.GetService<ITopicBus>() ?? TopicBus.Instance;
 
     private static void EnsureFile(string path, string expectedExtension)
     {

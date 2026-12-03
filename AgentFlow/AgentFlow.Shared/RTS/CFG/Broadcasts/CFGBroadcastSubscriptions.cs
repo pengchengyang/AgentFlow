@@ -44,6 +44,9 @@ public static class CFGBroadcastSubscriptions
 
     /// <summary>Subscription used to publish pass, fail, total, and yield values.</summary>
     public const string CFGPassFailTotalYield = "Pass.Fail.Total.Yield.0314C9D4-964F-4520-AC02-8E1A8729754A";
+
+    /// <summary>Subscription used to broadcast the Ini File Converter settings JSON text.</summary>
+    public const string CFGIniFileSettings = "Ini.File.Settings.3F9A1C6E-8B24-47D5-9E1A-C07D52B84A16";
 }
 
 /// <summary>Shared payload values for the launcher start request/reply protocol.</summary>
