@@ -489,8 +489,20 @@ def create_zip() -> None:
             if path.is_file():
                 archive.write(path, (Path(STAGING.name) / path.relative_to(STAGING)).as_posix())
 
+def clean_artifacts():
+    # 1. 检查文件夹是否存在且真的是个文件夹
+    if ARTIFACTS.exists() and ARTIFACTS.is_dir():
+        try:
+            # 2. 递归删除文件夹及内部所有内容
+            shutil.rmtree(ARTIFACTS)
+            print(f"✅ 已成功删除: {ARTIFACTS}")
+        except Exception as e:
+            print(f"❌ 删除失败: {e}")
+    else:
+        print(f"⚠️ 文件夹不存在，无需删除: {ARTIFACTS}")
 
 def main() -> int:
+    clean_artifacts()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-external", action="store_true", help="Skip external-language node build and verification.")
     parser.add_argument("--rid", action="append", choices=SUPPORTED_RIDS,

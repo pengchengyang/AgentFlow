@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using AgentFlow.Contracts;
 using AgentFlow.Shared.RTS.CFG.Broadcasts;
+using AgentFlow.Shared.RTS.CFGS.Broadcasts;
 using BroadcastKit;
 using BroadcastKit.Contracts;
 using Microsoft.Extensions.Logging;
@@ -23,13 +24,15 @@ namespace Node.IniFileConverter;
 /// only when connected, using the full absolute path.
 /// </summary>
 /// <remarks>
-/// Optional <c>RwiPath</c> and <c>IniPath</c> parameters are static absolute paths resolved
-/// once at <see cref="Run"/>: the file is read, parsed to the same INI JSON shape emitted by
-/// Node.ReadIniFile, and published through <see cref="_jsonOutputPin"/>. The parameter path
-/// chain does not write a conversion file or publish a path output. Whenever settings JSON
-/// is produced (from a parameter path or from a path received on an input pin) it is also
-/// broadcast on <see cref="CFGBroadcastSubscriptions.CFGIniFileSettings"/>, regardless of
-/// whether any subscriber exists.
+/// Optional <c>RwiPath</c> and <c>IniPath</c> parameters are static absolute paths. The file is
+/// read at <see cref="Initialize"/>, where its settings JSON is broadcast so the GUI can show it
+/// before the workflow starts, and again once at <see cref="Run"/>, where it is additionally
+/// published through <see cref="_jsonOutputPin"/>. Both parse to the same INI JSON shape emitted
+/// by Node.ReadIniFile. The parameter path chain does not write a conversion file or publish a
+/// path output. Whenever settings JSON is produced (from a parameter path or from a path
+/// received on an input pin) it is also broadcast on
+/// <see cref="CFGBroadcastSubscriptions.CFGIniFileSettings"/>, regardless of whether any
+/// subscriber exists.
 /// </remarks>
 public sealed class IniFileConverterNode : BaseNode
 {
@@ -54,6 +57,8 @@ public sealed class IniFileConverterNode : BaseNode
     private ILogger? _logger;
 
     private ITopicBus? _topicBus;
+
+    private ITopicSubscription? _saveSettingsSubscription;
 
     public IniFileConverterNode()
     {
@@ -98,13 +103,25 @@ public sealed class IniFileConverterNode : BaseNode
     {
         _logger = context.Logger;
         _topicBus = ResolveTopicBus(context);
+
+        // Settings are read as soon as the workflow is prepared, so the GUI can show them
+        // before the workflow is started. Only the broadcast fires here: the output pin
+        // stays in Run, where downstream nodes are started.
+        TryBroadcastFromParameterPath("RwiPath", isRwi: true);
+        TryBroadcastFromParameterPath("IniPath", isRwi: false);
+
+        // The CFG Settings page can save at any time while settings are shown, so the save
+        // request is handled for the whole prepared lifetime, not only while running.
+        _saveSettingsSubscription?.Dispose();
+        _saveSettingsSubscription = _topicBus.Subscribe(
+            CFGBroadcastSubscriptions.CFGIniFileSettingsSave,
+            message => OnSaveSettings(message));
+
         return Task.CompletedTask;
     }
 
     public override Task Run(INodeContext context, CancellationToken ct = default)
     {
-        _logger = context.Logger;
-        _topicBus = ResolveTopicBus(context);
         Running = true;
 
         TryPublishFromParameterPath("RwiPath", isRwi: true);
@@ -117,13 +134,18 @@ public sealed class IniFileConverterNode : BaseNode
     public override Task Stop(INodeContext context, CancellationToken ct = default)
     {
         Running = false;
-        _topicBus = null;
-        _logger = null;
         return Task.CompletedTask;
     }
 
     public override Task Shutdown(INodeContext context, CancellationToken ct = default)
-        => Task.CompletedTask;
+    {
+        Running = false;
+        _saveSettingsSubscription?.Dispose();
+        _saveSettingsSubscription = null;
+        _topicBus = null;
+        _logger = null;
+        return Task.CompletedTask;
+    }
 
     public override void ReceiveSample(BasePin pin, Sample? value)
     {
@@ -190,7 +212,17 @@ public sealed class IniFileConverterNode : BaseNode
     /// parsed to settings JSON only; no conversion file is written and no path pin fires.
     /// Failures are logged and leave the node running.
     /// </summary>
-    private void TryPublishFromParameterPath(string paramName, bool isRwi)
+    private void TryPublishFromParameterPath(string paramName, bool isRwi) =>
+        TryReadParameterPath(paramName, isRwi, PublishJsonFromIni);
+
+    /// <summary>
+    /// Same as <see cref="TryPublishFromParameterPath"/> but broadcasts the settings JSON only,
+    /// for <see cref="Initialize"/> where downstream nodes are not started yet.
+    /// </summary>
+    private void TryBroadcastFromParameterPath(string paramName, bool isRwi) =>
+        TryReadParameterPath(paramName, isRwi, BroadcastJsonFromIni);
+
+    private void TryReadParameterPath(string paramName, bool isRwi, Action<string, string> publish)
     {
         var path = ParameterValues.GetString(Param(paramName).Value);
         if (string.IsNullOrWhiteSpace(path))
@@ -199,20 +231,8 @@ public sealed class IniFileConverterNode : BaseNode
         try
         {
             var fullPath = Path.GetFullPath(path.Trim());
-            if (isRwi)
-            {
-                EnsureFile(fullPath, RwiExtension);
-                var ini = WorkflowFileCrypto.Decrypt(File.ReadAllBytes(fullPath));
-                ValidateIni(ini, fullPath);
-                PublishJsonFromIni(ini, $"parameter RWI file {fullPath}");
-            }
-            else
-            {
-                EnsureFile(fullPath, IniExtension);
-                var ini = File.ReadAllText(fullPath, Encoding.UTF8);
-                ValidateIni(ini, fullPath);
-                PublishJsonFromIni(ini, $"parameter INI file {fullPath}");
-            }
+            var ini = ReadSettingsIni(fullPath, isRwi);
+            publish(ini, $"parameter {(isRwi ? "RWI" : "INI")} file {fullPath}");
         }
         catch (Exception ex)
         {
@@ -222,6 +242,23 @@ public sealed class IniFileConverterNode : BaseNode
                 paramName,
                 ex.Message);
         }
+    }
+
+    /// <summary>Reads a settings file (.rwi decrypted, .ini as text) after validating it.</summary>
+    private static string ReadSettingsIni(string fullPath, bool isRwi)
+    {
+        if (!isRwi)
+        {
+            EnsureFile(fullPath, IniExtension);
+            var ini = File.ReadAllText(fullPath, Encoding.UTF8);
+            ValidateIni(ini, fullPath);
+            return ini;
+        }
+
+        EnsureFile(fullPath, RwiExtension);
+        var decrypted = WorkflowFileCrypto.Decrypt(File.ReadAllBytes(fullPath));
+        ValidateIni(decrypted, fullPath);
+        return decrypted;
     }
 
     private void PublishPath(BasePin outputPin, string path, string operation)
@@ -241,10 +278,10 @@ public sealed class IniFileConverterNode : BaseNode
     }
 
     /// <summary>
-    /// Parses INI plain text into the shared ReadIniFile JSON shape and publishes it through
-    /// <see cref="_jsonOutputPin"/>. Parse failures are logged and do not stop the node.
+    /// Parses INI plain text into the shared ReadIniFile JSON shape. Parse failures are logged,
+    /// reported through the warnings and yield null; they do not stop the node.
     /// </summary>
-    private void PublishJsonFromIni(string iniText, string source)
+    private string? TrySerializeIni(string iniText, string source)
     {
         if (!IniFileParser.TryParse(iniText, out var parsed, out var parseError))
         {
@@ -252,7 +289,7 @@ public sealed class IniFileConverterNode : BaseNode
                 "Ini File Converter failed to parse INI from {Source}: {Error}.",
                 source,
                 parseError);
-            return;
+            return null;
         }
 
         foreach (var warning in parsed.Warnings)
@@ -263,7 +300,24 @@ public sealed class IniFileConverterNode : BaseNode
                 warning);
         }
 
-        var json = JsonSerializer.Serialize(parsed.Values);
+        return JsonSerializer.Serialize(parsed.Values);
+    }
+
+    /// <summary>Broadcasts the settings JSON only; used where the output pin must not fire.</summary>
+    private void BroadcastJsonFromIni(string iniText, string source)
+    {
+        if (TrySerializeIni(iniText, source) is { } json)
+            _ = BroadcastSettingsAsync(json, source);
+    }
+
+    /// <summary>
+    /// Parses INI plain text into the shared ReadIniFile JSON shape and publishes it through
+    /// <see cref="_jsonOutputPin"/>. Parse failures are logged and do not stop the node.
+    /// </summary>
+    private void PublishJsonFromIni(string iniText, string source)
+    {
+        if (TrySerializeIni(iniText, source) is not { } json)
+            return;
 
         // The settings JSON is always broadcast, regardless of whether any subscriber exists.
         _ = BroadcastSettingsAsync(json, source);
@@ -284,20 +338,21 @@ public sealed class IniFileConverterNode : BaseNode
 
     private async Task BroadcastSettingsAsync(string json, string source)
     {
+        var topic = CFGSIniFileSettingsBroadcasts.CFGSIniFileSettings;
         try
         {
             var sample = StringSample.CreateSample();
             sample.SetValue(json, "json");
 
             await (_topicBus ?? TopicBus.Instance).PublishAsync(
-                CFGBroadcastSubscriptions.CFGIniFileSettings,
+                topic,
                 BroadcastTopicMessage.FromSample(sample),
                 ct: CancellationToken.None).ConfigureAwait(false);
 
             _logger?.LogInformation(
                 "Ini File Converter broadcast settings JSON from {Source} on {Topic}; length={Length}.",
                 source,
-                CFGBroadcastSubscriptions.CFGIniFileSettings,
+                topic,
                 json.Length);
         }
         catch (Exception ex)
@@ -306,9 +361,116 @@ public sealed class IniFileConverterNode : BaseNode
                 ex,
                 "Ini File Converter failed to broadcast settings JSON from {Source} on {Topic}: {Message}",
                 source,
-                CFGBroadcastSubscriptions.CFGIniFileSettings,
+                topic,
                 ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Handles the CFG Settings save broadcast. The settings JSON is rendered back to INI text
+    /// in the original section order and written encrypted to the RWI path. The file is created
+    /// when the path is known but the file does not exist; when no path is configured the
+    /// request is logged and ignored.
+    /// </summary>
+    private Task OnSaveSettings(TopicMessage message)
+    {
+        if (!string.Equals(message.Topic, CFGBroadcastSubscriptions.CFGIniFileSettingsSave, StringComparison.Ordinal))
+            return Task.CompletedTask;
+
+        try
+        {
+            if (message.Payload is not BroadcastTopicMessage broadcast)
+            {
+                _logger?.LogWarning("Ini File Converter ignored the save request: no broadcast payload.");
+                return Task.CompletedTask;
+            }
+
+            // The GUI sends one Sample (FromSample); a SamplesByKey dictionary is accepted too.
+            if ((broadcast.SamplesByKey?.Values.FirstOrDefault() ?? broadcast.Sample) is not { } sample)
+            {
+                _logger?.LogWarning("Ini File Converter ignored the save request: no sample payload.");
+                return Task.CompletedTask;
+            }
+
+            var json = sample.GetValue(sample.Type) as string;
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                _logger?.LogWarning("Ini File Converter ignored the save request: empty JSON.");
+                return Task.CompletedTask;
+            }
+
+            var values = JsonSerializer.Deserialize<Dictionary<string, string[]>>(json);
+            if (values is null)
+            {
+                _logger?.LogWarning("Ini File Converter ignored the save request: JSON parsed to null.");
+                return Task.CompletedTask;
+            }
+
+            var rwiPath = ParameterValues.GetString(Param("RwiPath").Value);
+            if (string.IsNullOrWhiteSpace(rwiPath))
+            {
+                _logger?.LogWarning(
+                    "Ini File Converter received a save request but no RwiPath is configured; nothing was written.");
+                return Task.CompletedTask;
+            }
+
+            var fullRwiPath = Path.GetFullPath(rwiPath.Trim());
+            var ini = RenderIni(values);
+            ValidateIni(ini, fullRwiPath);
+
+            var existed = File.Exists(fullRwiPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullRwiPath)!);
+            WriteAtomicBytes(fullRwiPath, WorkflowFileCrypto.Encrypt(ini));
+            _logger?.LogInformation(
+                "Ini File Converter {Action} {RwiPath} from the CFG settings save broadcast.",
+                existed ? "updated" : "created",
+                fullRwiPath);
+
+            PublishPath(_rwiOutputPin, fullRwiPath, "saved RWI path");
+            PublishJsonFromIni(ini, $"saved RWI {fullRwiPath}");
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(
+                ex,
+                "Ini File Converter failed to save settings from the CFG broadcast: {Message}",
+                ex.Message);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Renders the broadcast settings dictionary back to INI text. Grouping keeps the
+    /// original section order; "SECTION.KEY" entries become key=value lines and keys without
+    /// a dot are the bare content line of their own section.
+    /// </summary>
+    private static string RenderIni(Dictionary<string, string[]> values)
+    {
+        var builder = new StringBuilder();
+        string? currentSection = null;
+
+        foreach (var pair in values)
+        {
+            var separatorIndex = pair.Key.IndexOf('.');
+            var section = separatorIndex > 0 ? pair.Key[..separatorIndex] : pair.Key;
+            var key = separatorIndex > 0 ? pair.Key[(separatorIndex + 1)..] : null;
+
+            if (!string.Equals(section, currentSection, StringComparison.OrdinalIgnoreCase))
+            {
+                if (builder.Length > 0)
+                    builder.AppendLine();
+                builder.Append('[').Append(section).Append(']').AppendLine();
+                currentSection = section;
+            }
+
+            foreach (var value in pair.Value ?? [])
+            {
+                builder.Append(key is null ? value : $"{key}={value}").AppendLine();
+            }
+        }
+
+        return builder.ToString();
     }
 
     private static ITopicBus ResolveTopicBus(INodeContext context) =>

@@ -47,6 +47,9 @@ public static class CFGBroadcastSubscriptions
 
     /// <summary>Subscription used to broadcast the Ini File Converter settings JSON text.</summary>
     public const string CFGIniFileSettings = "Ini.File.Settings.3F9A1C6E-8B24-47D5-9E1A-C07D52B84A16";
+
+    /// <summary>Subscription used by the CFG Settings page to save edited settings back to the RWI file.</summary>
+    public const string CFGIniFileSettingsSave = "Ini.File.Settings.Save.7C4E2A90-5B1D-4F6A-9E3C-2D8A61B0F453";
 }
 
 /// <summary>Shared payload values for the launcher start request/reply protocol.</summary>
