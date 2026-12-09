@@ -157,7 +157,7 @@
 
   <Target Name="SyncWindowsNativeNodesToBuildOutput"
           AfterTargets="CopyPluginsToBuildOutput"
-          Condition="'$(PluginHost)' == 'true' and '$(OS)' == 'Windows_NT' and '$(Platform)' == 'x64'">
+          Condition="'$(PluginHost)' == 'true' and '$(OS)' == 'Windows_NT' and '$(Platform)' == 'x64' and '$(AgentFlowPackagePublish)' != 'true'">
     <ItemGroup>
       <_WindowsNativeBuildFiles Include="$(MSBuildThisFileDirectory)Plugins\Windows\win-x64\**\*" />
     </ItemGroup>
@@ -171,7 +171,7 @@
 
   <Target Name="SyncWindowsNativeNodesToPublishOutput"
           AfterTargets="PublishFreshPlugins"
-          Condition="'$(PluginHost)' == 'true' and '$(OS)' == 'Windows_NT' and '$(Platform)' == 'x64'">
+          Condition="'$(PluginHost)' == 'true' and '$(OS)' == 'Windows_NT' and '$(Platform)' == 'x64' and '$(AgentFlowPackagePublish)' != 'true'">
     <ItemGroup>
       <_WindowsNativePublishFiles Include="$(MSBuildThisFileDirectory)Plugins\Windows\win-x64\**\*" />
     </ItemGroup>
