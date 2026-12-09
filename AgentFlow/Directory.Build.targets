@@ -16,6 +16,16 @@
     <AgentFlowExternalNodeRidIsSupported Condition="'$(AgentFlowExternalNodeRid)' != ''">$([System.String]::Copy(';$(AgentFlowExternalNodeSupportedRids);').Contains(';$(AgentFlowExternalNodeRid);'))</AgentFlowExternalNodeRidIsSupported>
     <AgentFlowExternalNodeEnabled Condition="'$(AgentFlowExternalNodeEnabled)' == ''">true</AgentFlowExternalNodeEnabled>
     <AgentFlowExternalNodeStamp>$(MSBuildThisFileDirectory)artifacts\External-Build\source-stamps\$(Configuration).$(AgentFlowExternalNodeRid).sha256</AgentFlowExternalNodeStamp>
+
+    <!-- Resolve the Windows PowerShell executable by absolute path first so the build
+         does not depend on it being present on PATH; fall back to pwsh (PowerShell 7). -->
+    <_AgentFlowWindowsPowerShellExe>$(SystemRoot)\System32\WindowsPowerShell\v1.0\powershell.exe</_AgentFlowWindowsPowerShellExe>
+    <AgentFlowPowerShellExe Condition="'$(AgentFlowPowerShellExe)' == '' and Exists('$(_AgentFlowWindowsPowerShellExe)')">$(_AgentFlowWindowsPowerShellExe)</AgentFlowPowerShellExe>
+    <AgentFlowPowerShellExe Condition="'$(AgentFlowPowerShellExe)' == ''">pwsh</AgentFlowPowerShellExe>
+
+    <!-- Optional explicit Python executable for External nodes; otherwise the External
+         script resolves `python` on PATH and reports an install error when missing. -->
+    <AgentFlowPythonExe Condition="'$(AgentFlowPythonExe)' == ''">python</AgentFlowPythonExe>
   </PropertyGroup>
   <Target Name="ValidateAgentFlowVersionMetadata" BeforeTargets="CoreCompile">
     <Error Condition="'$(AgentFlowHasVersionProps)' != 'true'"
@@ -61,12 +71,38 @@
   <Target Name="BuildWindowsNativeNodes"
           BeforeTargets="CopyPluginsToBuildOutput;PublishFreshPlugins"
           Condition="'$(PluginHost)' == 'true' and '$(OS)' == 'Windows_NT' and '$(Platform)' == 'x64' and '$(AgentFlowBuildWindowsNativeNodes)' != 'false'">
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)Scripts\build_windows_native.ps1&quot; -Configuration &quot;$(Configuration)&quot;"
+    <Exec Command="&quot;$(AgentFlowPowerShellExe)&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)Scripts\build_windows_native.ps1&quot; -Configuration &quot;$(Configuration)&quot;"
           WorkingDirectory="$(MSBuildThisFileDirectory)" />
+  </Target>
+
+  <!--
+    In the packaged SDK layout the ps1/CMake fallback is disabled
+    (AgentFlowBuildWindowsNativeNodes=false). The Windows native vcxproj files are
+    built directly by MSBuild/VS, but the host Sync targets would otherwise run in
+    parallel with those vcxproj projects and copy before their DLLs exist. Build every
+    Windows vcxproj here, serially, before the host copies the native outputs.
+
+    This target must run on the VS/MSBuild that carries the VC++ toolset. During the
+    isolated SDK packaging publish (AgentFlowPackagePublish=true) the host is built
+    under the dotnet CLI MSBuild, which has no VCTargetsPath; native nodes are produced
+    there by the external packaging script instead, so skip this target in that mode.
+  -->
+  <Target Name="BuildWindowsNativeVcxProjects"
+          BeforeTargets="SyncWindowsNativeNodesToBuildOutput;SyncWindowsNativeNodesToPublishOutput"
+          Condition="'$(PluginHost)' == 'true' and '$(OS)' == 'Windows_NT' and '$(Platform)' == 'x64' and '$(AgentFlowBuildWindowsNativeNodes)' == 'false' and '$(AgentFlowPackagePublish)' != 'true'">
+    <ItemGroup>
+      <_WindowsNativeVcxProjects Include="$(MSBuildThisFileDirectory)Plugins\Windows\**\*.vcxproj" />
+    </ItemGroup>
+    <MSBuild Projects="@(_WindowsNativeVcxProjects)"
+             Targets="Build"
+             BuildInParallel="false"
+             RemoveProperties="NoBuild"
+             Properties="Configuration=$(Configuration);Platform=$(Platform)"
+             Condition="'@(_WindowsNativeVcxProjects)' != ''" />
   </Target>
   <Target Name="CopyPluginsToBuildOutput"
           AfterTargets="Build"
-          Condition="'$(PluginHost)' == 'true' and '$(_IsPublishing)' != 'true'">
+          Condition="'$(PluginHost)' == 'true' and '$(_IsPublishing)' != 'true' and '$(AgentFlowPackagePublish)' != 'true'">
     <ItemGroup>
       <_BuildPluginProjects Include="@(PluginProjects->'%(FullPath)')" />
       <_BuildPluginDlls Include="@(_BuildPluginProjects->'%(RootDir)%(Directory)bin\$(PluginPlatformOutputPath)$(Configuration)\$(PluginTargetFramework)\%(Filename).dll')" />
@@ -84,7 +120,7 @@
 
   <Target Name="PublishFreshPlugins"
           AfterTargets="Publish"
-          Condition="'$(PluginHost)' == 'true'">
+          Condition="'$(PluginHost)' == 'true' and '$(AgentFlowPackagePublish)' != 'true'">
     <ItemGroup>
       <_PublishPluginProjects Include="@(PluginProjects->'%(FullPath)')" />
       <_PublishPluginDlls Include="@(_PublishPluginProjects->'%(RootDir)%(Directory)bin\$(PluginPlatformOutputPath)$(Configuration)\$(PluginTargetFramework)\%(Filename).dll')" />
@@ -157,7 +193,7 @@
            Text="Unable to resolve AgentFlowExternalNodeRid. Set RuntimeIdentifier or AgentFlowExternalNodeRid explicitly." />
     <Error Condition="'$(AgentFlowExternalNodeRid)' != '' and '$(AgentFlowExternalNodeRidIsSupported)' != 'true'"
            Text="Unsupported AgentFlowExternalNodeRid '$(AgentFlowExternalNodeRid)'. Supported values: $(AgentFlowExternalNodeSupportedRids)." />
-    <Exec Command="python &quot;$(AgentFlowExternalNodeScript)&quot; sync --all --config &quot;$(Configuration)&quot; --rid &quot;$(AgentFlowExternalNodeRid)&quot; --destination &quot;$(_AgentFlowBuildExternalDestination)&quot; --stamp &quot;$(AgentFlowExternalNodeStamp)&quot; --incremental"
+    <Exec Command="&quot;$(AgentFlowPythonExe)&quot; &quot;$(AgentFlowExternalNodeScript)&quot; sync --all --config &quot;$(Configuration)&quot; --rid &quot;$(AgentFlowExternalNodeRid)&quot; --destination &quot;$(_AgentFlowBuildExternalDestination)&quot; --stamp &quot;$(AgentFlowExternalNodeStamp)&quot; --incremental"
           WorkingDirectory="$(MSBuildThisFileDirectory)" />
   </Target>
 
@@ -172,7 +208,7 @@
            Text="Unable to resolve AgentFlowExternalNodeRid. Set RuntimeIdentifier or AgentFlowExternalNodeRid explicitly." />
     <Error Condition="'$(AgentFlowExternalNodeRid)' != '' and '$(AgentFlowExternalNodeRidIsSupported)' != 'true'"
            Text="Unsupported AgentFlowExternalNodeRid '$(AgentFlowExternalNodeRid)'. Supported values: $(AgentFlowExternalNodeSupportedRids)." />
-    <Exec Command="python &quot;$(AgentFlowExternalNodeScript)&quot; sync --all --config &quot;$(Configuration)&quot; --rid &quot;$(AgentFlowExternalNodeRid)&quot; --destination &quot;$(_AgentFlowPublishExternalDestination)&quot; --destination &quot;$(_AgentFlowBuildExternalDestination)&quot; --stamp &quot;$(AgentFlowExternalNodeStamp)&quot; --incremental"
+    <Exec Command="&quot;$(AgentFlowPythonExe)&quot; &quot;$(AgentFlowExternalNodeScript)&quot; sync --all --config &quot;$(Configuration)&quot; --rid &quot;$(AgentFlowExternalNodeRid)&quot; --destination &quot;$(_AgentFlowPublishExternalDestination)&quot; --destination &quot;$(_AgentFlowBuildExternalDestination)&quot; --stamp &quot;$(AgentFlowExternalNodeStamp)&quot; --incremental"
           WorkingDirectory="$(MSBuildThisFileDirectory)" />
   </Target>
 </Project>

@@ -132,7 +132,7 @@ function Select-CMakeGenerator([string]$cmakePath) {
         }
     }
 
-    throw 'No supported Visual Studio C++ toolchain or Ninja generator was found. Install Visual Studio C++ tools for x64, or make Ninja and the MSVC compiler available in PATH.'
+    throw 'No supported Visual Studio C++ toolchain or Ninja generator was found. Install the Visual Studio 2022/2026 Build Tools with the "Desktop development with C++" workload, or make Ninja and the MSVC compiler available in PATH.'
 }
 
 function Get-Sha256Hex([byte[]]$bytes) {

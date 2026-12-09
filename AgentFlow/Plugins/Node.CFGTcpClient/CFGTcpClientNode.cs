@@ -8,7 +8,7 @@ using System.Net.Sockets;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using AgentFlow.Contracts;
-using AgentFlow.Shared.RTS.CFGS.Broadcasts;
+using RTS.Shared.CFGS.Broadcasts;
 using BroadcastKit;
 using BroadcastKit.Contracts;
 using Microsoft.Extensions.Logging;

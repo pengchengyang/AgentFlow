@@ -46,7 +46,7 @@ public sealed class PluginLoader : IDisposable
     private static readonly HashSet<string> SharedAssemblyNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "AgentFlow.Contracts",
-        "AgentFlow.Shared",
+        "RTS.Shared",
         "BroadcastKit",
         "BroadcastKit.Contracts"
     };

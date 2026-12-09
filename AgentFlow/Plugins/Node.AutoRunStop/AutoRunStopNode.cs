@@ -8,7 +8,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AgentFlow.Contracts;
-using AgentFlow.Shared.RTS.CFG.Broadcasts;
+using RTS.Shared.CFG.Broadcasts;
 using BroadcastKit;
 using BroadcastKit.Contracts;
 using Microsoft.Extensions.Logging;

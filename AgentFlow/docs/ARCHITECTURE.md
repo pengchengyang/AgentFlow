@@ -16,7 +16,7 @@ desktop, CLI, headless, or future web hosts.
 | `AgentFlow.Desktop` | Desktop entry point and host logging setup. |
 | `AgentFlow.Cli` | Headless workflow entry point. |
 | `Hosting.Logging` | Shared Serilog-compatible logging integration. |
-| `AgentFlow.Shared` | GUI-neutral shared declarations grouped per concrete project (for example `RTS/CFG/Broadcasts`, `RTS/CFG/Errors`, `RTS/CFG/Results`), including error/result contracts and broadcast subscription names. |
+| `RTS.Shared` | GUI-neutral shared declarations grouped per concrete project (for example `CFG/Broadcasts`, `CFG/Errors`, `CFG/Results`), including error/result contracts and broadcast subscription names. |
 | `Plugins/*` | Dynamically loaded node implementations and demo nodes. |
 | `BroadcastKit*` | Optional process-local broadcast transport and shared topic/message contracts, including ordered sample batches, keyed Sample dictionaries, keyed Sample-list dictionaries, and correlated request/reply. |
 
@@ -337,14 +337,14 @@ Two SDK packaging scripts are kept for different distribution models:
 
 - `package-sdk-src.bat` builds the source-based SDK. It copies the public shared project
   sources under `src` and packages plugin assemblies separately for Debug and Release.
-- `package-sdk-dll.py` builds the binary SDK. It does not include AgentFlow platform
+- `package-sdk.py` builds the binary SDK. It does not include AgentFlow platform
   source code, but it includes the minimal `Demo.Cli` and `Demo.Desktop` runner source
   projects. External projects reference the prebuilt assemblies under `SharedDlls`.
 
 The binary SDK layout is configuration-isolated:
 
 ```text
-AgentFlow.Sdk.Binaries/
+AgentFlow.Sdk/
 ├─ SharedDlls/
 │  └─ x64/
 │     ├─ Debug/
@@ -366,7 +366,7 @@ plugin builds also include PDB files, while Release plugin builds exclude them.
 `Node.Broadcast.Demo` remains Debug-only. `SharedDlls/x64/<Configuration>` contains the
 shared AgentFlow assemblies, plugin runtime dependencies, their PDB files in Debug,
 and the NuGet runtime dependencies required to compile and run against the SDK.
-When packaging on Windows, `package-sdk-dll.py` also includes Windows native node binaries,
+When packaging on Windows, `package-sdk.py` also includes Windows native node binaries,
 `AgentFlow.Windows.NativeHost.dll`, the native ABI header, and the NativeNodeCodeGen tool.
 
 `Demo.Cli` and `Demo.Desktop` are minimal source projects for opening and running
@@ -377,10 +377,10 @@ the shared assemblies into the plugin folder; keeping one central copy preserves
 type identity and process-local services such as the broadcast bus.
 
 The binary package is written to
-`artifacts/AgentFlow.Sdk.Binaries.zip` by running:
+`artifacts/AgentFlow.Sdk.zip` by running:
 
 ```powershell
-python .\package-sdk-dll.py
+python .\package-sdk.py
 ```
 
 ## Windows Native Nodes
@@ -426,7 +426,7 @@ workflow ITopicBus
 - A full callback queue returns `AF_ERR_QUEUE_FULL`; native code must handle that status without
   blocking indefinitely.
 - Debug and Release native DLLs use static CRT linking through `/MTd` and `/MT` respectively.
-- `package-sdk-dll.py` includes NativeHost, native node binaries, the ABI header, and the
+- `package-sdk.py` includes NativeHost, native node binaries, the ABI header, and the
   NativeNodeCodeGen tool when packaging on Windows.
 
 The example `Node.NativeUpperCase.Windows` converts ASCII lowercase characters to uppercase
@@ -515,7 +515,7 @@ The CFG/CFGS session nodes add protocol-level framing and identity on top of TCP
   is a failure code. The session nodes accept `IDLE`, `TEST`, or a non-negative integer.
 - Connection status, per-slot test launches (`CFGSTestLaunch`), and per-slot test results
   (`CFGSTestResult`) are published through the shared topics in
-  `AgentFlow.Shared/RTS/CFGS/Broadcasts/CFGSTcpProtocolBroadcasts.cs`.
+  `RTS.Shared/CFGS/Broadcasts/CFGSTcpProtocolBroadcasts.cs`.
 
 The TCP demo nodes expose a raw byte-stream interface. `TCP Client` and `TCP Server`
 each expose `input_string`, `input_binary`, `output_string`, and `output_binary`.

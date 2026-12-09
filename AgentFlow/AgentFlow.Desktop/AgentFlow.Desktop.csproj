@@ -23,9 +23,12 @@
     <ProjectReference Include="..\AgentFlow\AgentFlow.csproj" />
     <ProjectReference Include="..\Hosting.Logging\Hosting.Logging.csproj" />
     <!-- Build plugin projects as part of this project so their DLLs are always fresh,
-         but do not add them to the app's normal assembly output (they live in Plugins/). -->
-    <PluginProjects Include="..\Plugins\**\*.csproj" />
-    <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false" />
+         but do not add them to the app's normal assembly output (they live in Plugins/).
+         Excluded from the reference graph in SDK packaging mode (AgentFlowPackagePublish):
+         the clean host ships without plugin nodes, which are supplied by the consumer. -->
+    <PluginProjects Include="..\Plugins\**\*.csproj" Condition="'$(AgentFlowPackagePublish)' != 'true'" />
+    <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false"
+                      Condition="'$(AgentFlowPackagePublish)' != 'true'" />
   </ItemGroup>
 
   <!-- Plugin distribution (build + publish) is owned by Directory.Build.targets. -->

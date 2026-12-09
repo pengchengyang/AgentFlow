@@ -23,7 +23,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Solution = Join-Path $Root "AgentFlow.sln"
 $TestProject = Join-Path $Root "tests\WorkflowRun.IntegrationTests\WorkflowRun.IntegrationTests.csproj"
-$PackageScript = Join-Path $Root "package-sdk-dll.py"
+$PackageScript = Join-Path $Root "package-sdk.py"
 $Configurations = if ($Configuration -eq "All") { @("Debug", "Release") } else { @($Configuration) }
 
 function Invoke-Checked {

@@ -19,7 +19,7 @@ dotnet build .\Samples\Demo.Desktop\Demo.Desktop.csproj -c Debug -p:Platform=x64
 SDK 中的目录结构为：
 
 ```text
-AgentFlow.Sdk.Binaries/
+AgentFlow.Sdk/
 ├─ SharedDlls/
 ├─ Demo.Cli/
 └─ Demo.Desktop/

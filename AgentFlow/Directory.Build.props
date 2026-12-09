@@ -20,6 +20,11 @@
     <AgentFlowVersionPropsPath>$(MSBuildProjectDirectory)\Version.props</AgentFlowVersionPropsPath>
     <AgentFlowHasVersionProps>false</AgentFlowHasVersionProps>
     <AgentFlowHasVersionProps Condition="Exists('$(AgentFlowVersionPropsPath)')">true</AgentFlowHasVersionProps>
+
+    <!-- Set true only when packaging a clean host for the SDK: plugin projects are kept
+         out of the host reference graph and the plugin distribution targets are skipped.
+         Normal development builds/publishes keep the default false behavior. -->
+    <AgentFlowPackagePublish Condition="'$(AgentFlowPackagePublish)' == ''">false</AgentFlowPackagePublish>
   </PropertyGroup>
 
   <Import Project="$(AgentFlowVersionPropsPath)" Condition="Exists('$(AgentFlowVersionPropsPath)')" />

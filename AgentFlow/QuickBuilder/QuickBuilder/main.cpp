@@ -1,6 +1,6 @@
 // Quick SDK packaging orchestrator.
 //
-// This tool intentionally does not reuse package-sdk-dll.py. It performs a complete,
+// This tool intentionally does not reuse package-sdk.py. It performs a complete,
 // fresh rebuild of every SDK component and writes every build intermediate, cache,
 // staged file, and final archive under artifacts-quick.
 
@@ -40,7 +40,7 @@ const std::vector<std::string> kSharedProjects = {
     "AgentFlow.Core",
     "BroadcastKit",
     "BroadcastKit.Contracts",
-    "AgentFlow.Shared",
+    "RTS.Shared",
     "Hosting.Logging",
 };
 
@@ -49,7 +49,7 @@ const std::vector<std::string> kRequiredSharedAssemblies = {
     "AgentFlow.Core.dll",
     "BroadcastKit.dll",
     "BroadcastKit.Contracts.dll",
-    "AgentFlow.Shared.dll",
+    "RTS.Shared.dll",
     "Hosting.Logging.dll",
 };
 
@@ -311,7 +311,7 @@ fs::path FindRepositoryRoot() {
     candidates.insert(candidates.end(), executableCandidates.begin(), executableCandidates.end());
 
     for (const auto& candidate : candidates) {
-        if (fs::is_regular_file(candidate / "package-sdk-dll.py") &&
+        if (fs::is_regular_file(candidate / "package-sdk.py") &&
             fs::is_directory(candidate / "Plugins") &&
             fs::is_directory(candidate / "AgentFlow.Contracts")) {
             return fs::weakly_canonical(candidate);
@@ -1095,9 +1095,9 @@ int wmain(int argc, wchar_t** argv) {
         const Options options = ParseOptions(argc, argv);
         const fs::path repositoryRoot = FindRepositoryRoot();
         const fs::path artifactsRoot = executableDirectory / "artifacts-quick";
-        const fs::path staging = artifactsRoot / "AgentFlow.Sdk.Binaries";
+        const fs::path staging = artifactsRoot / "AgentFlow.Sdk";
         const fs::path buildRoot = artifactsRoot / "sdk-dll-build";
-        const fs::path zipPath = artifactsRoot / "AgentFlow.Sdk.Binaries.zip";
+        const fs::path zipPath = artifactsRoot / "AgentFlow.Sdk.zip";
 
         ValidateDirectoryInsideRoot(executableDirectory, artifactsRoot);
         RemoveAllWithRetry(artifactsRoot);

@@ -4,7 +4,7 @@ QuickBuilder is a Windows C++17 command-line packaging orchestrator for the Agen
 
 ## Goals
 
-- Reproduce the SDK package structure produced by `package-sdk-dll.py`.
+- Reproduce the SDK package structure produced by `package-sdk.py`.
 - Build Debug and Release SDK variants in parallel.
 - Perform a fresh full rebuild on every invocation.
 - Keep every generated artifact, intermediate file, cache, log-adjacent temp file, and final ZIP under `artifacts-quick` beside `QuickBuilder.exe`.
@@ -18,7 +18,7 @@ QuickBuilder is a Windows C++17 command-line packaging orchestrator for the Agen
 4. Query target frameworks with MSBuild node reuse disabled.
 5. Build Shared DLLs, C# plugins, Windows native nodes, NativeHost, NativeNodeCodeGen, and external-language node packages through a bounded worker pool.
 6. Verify Release external packages.
-7. Assemble `artifacts-quick/AgentFlow.Sdk.Binaries` using the same SDK layout as the Python packager.
+7. Assemble `artifacts-quick/AgentFlow.Sdk` using the same SDK layout as the Python packager.
 8. Generate `BinaryVersions.json` and the ZIP archive.
 
 ## Output Layout
@@ -27,8 +27,8 @@ The following directory is created beside `QuickBuilder.exe`:
 
 ```text
 artifacts-quick/
-  AgentFlow.Sdk.Binaries/
-  AgentFlow.Sdk.Binaries.zip
+  AgentFlow.Sdk/
+  AgentFlow.Sdk.zip
   sdk-dll-build/
   External/
   External-Build/
@@ -39,7 +39,7 @@ artifacts-quick/
   python-pycache/
 ```
 
-The ZIP contains files rooted at `AgentFlow.Sdk.Binaries/`, matching the Python packager.
+The ZIP contains files rooted at `AgentFlow.Sdk/`, matching the Python packager.
 
 ## Build
 

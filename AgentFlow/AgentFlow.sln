@@ -46,7 +46,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Node.MessagesDispatcher", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Node.ProcessRunner", "Plugins\Node.ProcessRunner\Node.ProcessRunner.csproj", "{58936BED-3B90-0F00-7F1E-B54A6598756E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgentFlow.Shared", "AgentFlow.Shared\AgentFlow.Shared.csproj", "{F4BE65DB-BE1C-4426-AFB1-7D989379BEFC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RTS.Shared", "RTS.Shared\RTS.Shared.csproj", "{F4BE65DB-BE1C-4426-AFB1-7D989379BEFC}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Node.AutoRunStop", "Plugins\Node.AutoRunStop\Node.AutoRunStop.csproj", "{E7881DF9-1E35-48E2-8162-E0BEB6109316}"
 EndProject

@@ -12,7 +12,7 @@
     <ProjectReference Include="..\..\AgentFlow.Contracts\AgentFlow.Contracts.csproj" />
     <ProjectReference Include="..\..\BroadcastKit\BroadcastKit.csproj" />
     <ProjectReference Include="..\..\BroadcastKit.Contracts\BroadcastKit.Contracts.csproj" />
-    <ProjectReference Include="..\..\AgentFlow.Shared\AgentFlow.Shared.csproj" />
+    <ProjectReference Include="..\..\RTS.Shared\RTS.Shared.csproj" />
   </ItemGroup>
 
 </Project>

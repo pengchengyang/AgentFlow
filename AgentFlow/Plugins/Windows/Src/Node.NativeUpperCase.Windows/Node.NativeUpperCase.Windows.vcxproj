@@ -28,7 +28,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v145</PlatformToolset>
+    <PlatformToolset>v143</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -46,6 +46,8 @@
     <OutDir>$(MSBuildThisFileDirectory)..\..\win-x64\NativeUpperCase\</OutDir>
     <IntDir>$(MSBuildThisFileDirectory)..\..\..\obj\Windows\$(ProjectName)\$(Configuration)\</IntDir>
     <TargetName>Node.NativeUpperCase.Windows</TargetName>
+    <!-- Use the built-in vcpkg app-local dependency copy instead of the pwsh/powershell applocal.ps1 step. -->
+    <VcpkgXUseBuiltInApplocalDeps>true</VcpkgXUseBuiltInApplocalDeps>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>

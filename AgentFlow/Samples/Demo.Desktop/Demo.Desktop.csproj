@@ -2,29 +2,32 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <AgentFlowTargetFramework Condition="'$(AgentFlowTargetFramework)' == ''">net10.0</AgentFlowTargetFramework>
-    <AvaloniaVersion Condition="'$(AvaloniaVersion)' == ''">12.0.5</AvaloniaVersion>
+    <!-- Target framework is resolved from Directory.Build.props (net8 by default).
+         Edit the props file to change it for the whole packaged solution. -->
     <TargetFramework>$(AgentFlowTargetFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <Platforms>AnyCPU;x64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;linux-arm</RuntimeIdentifiers>
+
+    <!-- SDK (binary) layout: SharedDlls sits beside this project. Source layout
+         references the repository projects directly. -->
     <AgentFlowSdkRoot>$(MSBuildThisFileDirectory)..\SharedDlls\x64\$(Configuration)</AgentFlowSdkRoot>
     <AgentFlowDemoUsesSdk Condition="Exists('$(AgentFlowSdkRoot)\AgentFlow.Core.dll')">true</AgentFlowDemoUsesSdk>
     <AgentFlowDemoUsesSdk Condition="'$(AgentFlowDemoUsesSdk)' == ''">false</AgentFlowDemoUsesSdk>
-    <PluginHost Condition="'$(AgentFlowDemoUsesSdk)' != 'true'">true</PluginHost>
+
+    <!-- This host owns the plugin pipeline in both layouts (see Directory.Build.targets). -->
+    <PluginHost>true</PluginHost>
   </PropertyGroup>
 
+  <!-- SDK layout: reference the platform base assemblies as DLLs. -->
   <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' == 'true'">
     <Reference Include="AgentFlow.Contracts">
       <HintPath>$(AgentFlowSdkRoot)\AgentFlow.Contracts.dll</HintPath>
     </Reference>
     <Reference Include="AgentFlow.Core">
       <HintPath>$(AgentFlowSdkRoot)\AgentFlow.Core.dll</HintPath>
-    </Reference>
-    <Reference Include="AgentFlow.Shared">
-      <HintPath>$(AgentFlowSdkRoot)\AgentFlow.Shared.dll</HintPath>
     </Reference>
     <Reference Include="BroadcastKit">
       <HintPath>$(AgentFlowSdkRoot)\BroadcastKit.dll</HintPath>
@@ -40,29 +43,26 @@
     </Reference>
   </ItemGroup>
 
+  <!-- Source layout: reference the repository projects directly. -->
   <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' != 'true'">
     <ProjectReference Include="..\..\AgentFlow.Core\AgentFlow.Core.csproj" />
     <ProjectReference Include="..\..\AgentFlow.Contracts\AgentFlow.Contracts.csproj" />
-    <ProjectReference Include="..\..\AgentFlow.Shared\AgentFlow.Shared.csproj" />
     <ProjectReference Include="..\..\BroadcastKit\BroadcastKit.csproj" />
     <ProjectReference Include="..\..\BroadcastKit.Contracts\BroadcastKit.Contracts.csproj" />
     <ProjectReference Include="..\..\Hosting.Logging\Hosting.Logging.csproj" />
-    <PluginProjects Include="..\..\Plugins\**\*.csproj" Exclude="..\..\Plugins\External\**\*.csproj" />
+  </ItemGroup>
+
+  <!-- Plugin projects are built through the host plugin pipeline; they are not normal
+       referenced assemblies (loaded from Plugins/ at runtime).
+       SDK layout sources plugins from the packaged ../Plugins folder; source layout
+       from the repository Plugins folder. -->
+  <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' == 'true'">
+    <PluginProjects Include="..\Plugins\**\*.csproj" Exclude="..\Plugins\External\**\*.csproj" />
     <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false" />
   </ItemGroup>
-
-  <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' == 'true' and Exists('$(AgentFlowSdkRoot)\Plugins')">
-    <Content Include="$(AgentFlowSdkRoot)\Plugins\**\*">
-      <Link>Plugins\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' == 'true'">
-    <Content Include="$(AgentFlowSdkRoot)\*.dll">
-      <Link>%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+  <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' != 'true'">
+    <PluginProjects Include="..\..\Plugins\**\*.csproj" Exclude="..\..\Plugins\External\**\*.csproj" />
+    <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

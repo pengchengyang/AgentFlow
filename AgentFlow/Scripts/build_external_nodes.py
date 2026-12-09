@@ -282,15 +282,39 @@ def find_dotnet() -> Path | None:
     return windows_default if windows_default.is_file() else None
 
 
+def find_vswhere() -> Path | None:
+    if os.name != "nt":
+        return None
+    program_files_x86 = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)"))
+    vswhere = program_files_x86 / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    return vswhere if vswhere.is_file() else None
+
+
+def find_installed_vs_versions() -> list[str]:
+    """Return installed Visual Studio versions that carry the MSVC C++ workload, newest first."""
+    vswhere = find_vswhere()
+    if vswhere is None:
+        return []
+    completed = run(
+        [str(vswhere), "-all", "-products", "*",
+         "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+         "-property", "installationVersion"],
+        capture=True, check=False,
+    )
+    if completed.returncode != 0:
+        return []
+    versions = [line.strip() for line in completed.stdout.splitlines() if line.strip()]
+    return sorted(versions, key=version_tuple, reverse=True)
+
+
 def find_dumpbin() -> Path | None:
     found = shutil.which("dumpbin")
     if found:
         return Path(found)
     if os.name != "nt":
         return None
-    program_files_x86 = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)"))
-    vswhere = program_files_x86 / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
-    if not vswhere.is_file():
+    vswhere = find_vswhere()
+    if vswhere is None:
         return None
     completed = run([str(vswhere), "-latest", "-property", "installationPath"], capture=True, check=False)
     if completed.returncode != 0 or not completed.stdout.strip():
@@ -310,7 +334,11 @@ def find_python() -> Path:
     found = shutil.which("python")
     if found:
         return Path(found)
-    raise RuntimeError("Python executable was not found.")
+    raise RuntimeError(
+        "Python was not found. Install Python 3.11 or newer from "
+        "https://www.python.org/downloads/ and put python.exe on PATH, "
+        "or run this script with a usable Python interpreter."
+    )
 
 
 def relative_text(path: Path) -> str:
@@ -595,22 +623,42 @@ def build_python(package: ExternalPackage, config: str, rid: str, output: Path, 
 def cmake_generator(cmake: Path) -> str:
     completed = run([cmake, "--help"], capture=True, check=False)
     output = completed.stdout + completed.stderr
-    if "Visual Studio 18 2026" in output:
-        return "Visual Studio 18 2026"
-    if "Visual Studio 17 2022" in output:
-        return "Visual Studio 17 2022"
+    if os.name == "nt":
+        # Match a generator against an installed MSVC workload, not just against the
+        # generator names CMake lists in its help text (that list may preview a VS version
+        # that is not actually installed on this machine).
+        for version_text in find_installed_vs_versions():
+            major = version_tuple(version_text)[0]
+            if major == 18 and "Visual Studio 18 2026" in output:
+                return "Visual Studio 18 2026"
+            if major == 17 and "Visual Studio 17 2022" in output:
+                return "Visual Studio 17 2022"
     if os.name != "nt" and shutil.which("ninja"):
         return "Ninja"
     if shutil.which("make"):
         return "Unix Makefiles"
-    raise RuntimeError("No supported CMake generator was found.")
+    raise RuntimeError(
+        "No supported CMake generator was found. Install the Visual Studio 2022/2026 "
+        "Build Tools with the 'Desktop development with C++' workload, or make Ninja and "
+        "the MSVC compiler available in PATH."
+    )
 
 
 def build_native(package: ExternalPackage, config: str, rid: str, output: Path, work: Path) -> dict[str, Any]:
     ensure_native_target(rid)
     cmake = find_cmake()
     if cmake is None:
-        raise RuntimeError("CMake was not found. The portable CMake in the repository root is preferred.")
+        raise RuntimeError(
+            "CMake was not found. Extract the bundled portable CMake archive "
+            "(cmake-<version>-windows-x86_64.zip) at the repository root, or install CMake 3.20+ "
+            "from https://cmake.org/download/ and put cmake.exe on PATH."
+        )
+    if target_platform(rid) == "windows" and find_dumpbin() is None:
+        raise RuntimeError(
+            "MSVC C++ toolchain was not detected (dumpbin.exe missing). Install the Visual Studio "
+            "2022 or 2026 Build Tools with the 'Desktop development with C++' workload; this script "
+            "locates the installed MSVC version automatically through vswhere."
+        )
     source_dir = package.source_dir / str(package.build.get("sourceDir", "Worker"))
     if not source_dir.is_dir():
         raise FileNotFoundError(f"Native source directory was not found: {source_dir}")
@@ -1065,6 +1113,17 @@ def command_doctor(args: argparse.Namespace) -> int:
     toolchain_ready = bool(python and cmake and dotnet)
     if target_platform(args.rid) == "windows":
         toolchain_ready = toolchain_ready and dumpbin is not None
+    if not toolchain_ready:
+        log("")
+        log("Required toolchain is incomplete. Install the missing component(s), then re-run:")
+        if not python:
+            log("  - Python 3.11+: https://www.python.org/downloads/ (add python.exe to PATH)")
+        if not cmake:
+            log("  - CMake 3.20+: extract the bundled cmake-<version>-windows-x86_64.zip at the root, or https://cmake.org/download/")
+        if not dotnet:
+            log("  - .NET 8 SDK: https://dotnet.microsoft.com/download/dotnet/8.0")
+        if target_platform(args.rid) == "windows" and dumpbin is None:
+            log("  - MSVC Build Tools: Visual Studio 2022/2026 Build Tools with the 'Desktop development with C++' workload")
     return 0 if toolchain_ready else 1
 
 

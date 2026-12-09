@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 using System.Xml;
 using System.Xml.Linq;
 using AgentFlow.Contracts;
-using AgentFlow.Shared.RTS.CFG.Broadcasts;
+using RTS.Shared.CFG.Broadcasts;
 using BroadcastKit;
 using BroadcastKit.Contracts;
 using Microsoft.Extensions.Logging;

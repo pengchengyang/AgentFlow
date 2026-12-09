@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "packageId": "Node.PythonUpper",
+  "nodeType": "Node.PythonUpper",
+  "language": "python",
+  "configuration": "Debug",
+  "runtimeIdentifier": "win-x64",
+  "platform": "windows",
+  "architecture": "x64",
+  "sourceDirectory": "Plugins/External/Python/Node.PythonUpper",
+  "outputDirectory": "artifacts/External/Debug/win-x64/Node.PythonUpper",
+  "buildStartedUtc": "2026-12-07T09:33:22Z",
+  "buildCompletedUtc": "2026-12-07T09:33:41Z",
+  "toolchain": {
+    "buildSystem": "pyinstaller",
+    "pyinstaller": "6.22.3",
+    "python": "3.13.2",
+    "runtimeIdentifier": "win-x64"
+  },
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "python": "3.13.2 (tags/v3.13.2:4f8bb39, Feb  4 2025, 15:23:48) [MSC v.1942 64 bit (AMD64)]"
+  },
+  "validation": {
+    "manifestExecutable": "Worker/Node.PythonUpper.exe",
+    "nativeDependencies": [],
+    "checkedAtUtc": "2026-12-07T09:33:41Z"
+  },
+  "verification": {
+    "status": "not-run"
+  }
+}

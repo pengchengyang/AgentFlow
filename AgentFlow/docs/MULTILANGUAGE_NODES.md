@@ -35,7 +35,7 @@
 - C/C++ Worker Runtime 已改为静态库；Windows Release 使用 `/MT`，dumpbin 检查只依赖系统 `KERNEL32.dll`。
 - Release 产物已生成 `ReleaseManifest.json`、`README.txt`、`build-report.json`、`verification.log` 和 `checksums.sha256`。
 - 已在 ZIP 解压后的独立目录中，用排除 Python / CMake / 编译器路径的 PATH 完成三种 Worker 的 FakeCore 生命周期、Pin 和双向广播验证。
-- `package-sdk-dll.py` 已把 Debug/Release 外部节点按标准 RID 收进各自的 `SharedDlls/x64/<Configuration>/Plugins/External/<RID>`，Release 在入库前执行 FakeCore 验证。
+- `package-sdk.py` 已把 Debug/Release 外部节点按标准 RID 收进各自的 `SharedDlls/x64/<Configuration>/Plugins/External/<RID>`，Release 在入库前执行 FakeCore 验证。
 
 仍需后续处理：
 
@@ -3708,7 +3708,7 @@ Contracts/build.schema.json
 - 依赖检查结果
 - 失败包汇总
 
-`package-sdk-dll.py` 会按 `--rid` 调用 `build_external_nodes.py` 构建 Debug/Release 外部节点；Release 执行 FakeCore 验证，再把通过验证的产物、报告和哈希收进对应配置的 `Plugins/External/<RID>`。默认使用当前构建主机 RID；可重复传 `--rid` 收集多个平台已经构建好的产物。
+`package-sdk.py` 会按 `--rid` 调用 `build_external_nodes.py` 构建 Debug/Release 外部节点；Release 执行 FakeCore 验证，再把通过验证的产物、报告和哈希收进对应配置的 `Plugins/External/<RID>`。默认使用当前构建主机 RID；可重复传 `--rid` 收集多个平台已经构建好的产物。
 
 SDK 根目录与 `SharedDlls` 同级还会生成 `Demo.Cli` 和 `Demo.Desktop` 两个最小运行示例工程。它们只负责选择工作流、加载 SDK 插件、运行和停止，不包含节点编辑、画布或属性面板。
 
@@ -4081,7 +4081,7 @@ build_external_nodes.py
     执行产物自检
     生成构建报告
 
-package-sdk-dll.py
+package-sdk.py
     构建 Debug/Release 外部节点
     执行 Release FakeCore 验证
     收集已经验证的产物

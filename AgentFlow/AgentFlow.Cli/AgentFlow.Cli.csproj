@@ -3,17 +3,17 @@
   <ItemGroup>
     <ProjectReference Include="..\AgentFlow.Core\AgentFlow.Core.csproj" />
     <ProjectReference Include="..\AgentFlow.Contracts\AgentFlow.Contracts.csproj" />
-    <!-- Shared plugin dependency: RTS plugins reference AgentFlow.Shared, so the host must provide this assembly. -->
-    <ProjectReference Include="..\AgentFlow.Shared\AgentFlow.Shared.csproj" />
     <!-- Shared plugin dependency: Node.Broadcast.Demo references BroadcastKit, so the host
          (even though the CLI no longer uses TopicBus itself) must provide this assembly. -->
     <ProjectReference Include="..\BroadcastKit\BroadcastKit.csproj" />
     <ProjectReference Include="..\BroadcastKit.Contracts\BroadcastKit.Contracts.csproj" />
     <ProjectReference Include="..\Hosting.Logging\Hosting.Logging.csproj" />
     <!-- Build the plugin projects as part of this project; they are not referenced
-         assemblies (they are loaded from Plugins/ at runtime). -->
-    <PluginProjects Include="..\Plugins\**\*.csproj" />
-    <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false" />
+         assemblies (they are loaded from Plugins/ at runtime). Excluded from the
+         reference graph in SDK packaging mode (AgentFlowPackagePublish). -->
+    <PluginProjects Include="..\Plugins\**\*.csproj" Condition="'$(AgentFlowPackagePublish)' != 'true'" />
+    <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false"
+                      Condition="'$(AgentFlowPackagePublish)' != 'true'" />
   </ItemGroup>
 
 

@@ -8,7 +8,7 @@ using System.Text.Json;
 using AgentFlow.Contracts;
 using BroadcastKit;
 using BroadcastKit.Contracts;
-using AgentFlow.Shared.RTS.CFG.Broadcasts;
+using RTS.Shared.CFG.Broadcasts;
 using Microsoft.Extensions.Logging;
 
 namespace Node.UserSettings;
