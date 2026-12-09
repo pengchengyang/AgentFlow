@@ -12,8 +12,6 @@
          assemblies (they are loaded from Plugins/ at runtime). Excluded from the
          reference graph in SDK packaging mode (AgentFlowPackagePublish). -->
     <PluginProjects Include="..\Plugins\**\*.csproj" Condition="'$(AgentFlowPackagePublish)' != 'true'" />
-    <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false"
-                      Condition="'$(AgentFlowPackagePublish)' != 'true'" />
   </ItemGroup>
 
 
@@ -29,7 +27,6 @@
     <Platforms>AnyCPU;x64</Platforms>
     <RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;linux-arm</RuntimeIdentifiers>
     <!-- This project owns the plugin pipeline; see Directory.Build.targets. -->
-    <PluginHost>true</PluginHost>
   </PropertyGroup>
 
   <!-- Plugin distribution (build + publish) is owned by Directory.Build.targets. -->

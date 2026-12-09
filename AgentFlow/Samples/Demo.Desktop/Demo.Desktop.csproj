@@ -18,7 +18,6 @@
     <AgentFlowDemoUsesSdk Condition="'$(AgentFlowDemoUsesSdk)' == ''">false</AgentFlowDemoUsesSdk>
 
     <!-- This host owns the plugin pipeline in both layouts (see Directory.Build.targets). -->
-    <PluginHost>true</PluginHost>
   </PropertyGroup>
 
   <!-- SDK layout: reference the platform base assemblies as DLLs. -->
@@ -62,7 +61,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' != 'true'">
     <PluginProjects Include="..\..\Plugins\**\*.csproj" Exclude="..\..\Plugins\External\**\*.csproj" />
-    <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

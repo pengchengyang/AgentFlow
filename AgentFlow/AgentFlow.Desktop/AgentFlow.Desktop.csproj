@@ -11,7 +11,6 @@
     <RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;linux-arm</RuntimeIdentifiers>
     <Platforms>AnyCPU;x64</Platforms>
     <!-- This project owns the plugin pipeline; see Directory.Build.targets. -->
-    <PluginHost>true</PluginHost>
   </PropertyGroup>
 
   <ItemGroup>
@@ -27,8 +26,6 @@
          Excluded from the reference graph in SDK packaging mode (AgentFlowPackagePublish):
          the clean host ships without plugin nodes, which are supplied by the consumer. -->
     <PluginProjects Include="..\Plugins\**\*.csproj" Condition="'$(AgentFlowPackagePublish)' != 'true'" />
-    <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false"
-                      Condition="'$(AgentFlowPackagePublish)' != 'true'" />
   </ItemGroup>
 
   <!-- Plugin distribution (build + publish) is owned by Directory.Build.targets. -->

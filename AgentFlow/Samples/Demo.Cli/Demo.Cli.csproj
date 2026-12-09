@@ -17,7 +17,6 @@
     <AgentFlowDemoUsesSdk Condition="'$(AgentFlowDemoUsesSdk)' == ''">false</AgentFlowDemoUsesSdk>
 
     <!-- This host owns the plugin pipeline in both layouts (see Directory.Build.targets). -->
-    <PluginHost>true</PluginHost>
   </PropertyGroup>
 
   <!-- SDK layout: reference the platform base assemblies as DLLs. -->
@@ -46,7 +45,6 @@
   <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' != 'true'">
     <ProjectReference Include="..\..\AgentFlow.Core\AgentFlow.Core.csproj" />
     <ProjectReference Include="..\..\AgentFlow.Contracts\AgentFlow.Contracts.csproj" />
-    <ProjectReference Include="..\..\RTS.Shared\RTS.Shared.csproj" />
     <ProjectReference Include="..\..\BroadcastKit\BroadcastKit.csproj" />
     <ProjectReference Include="..\..\BroadcastKit.Contracts\BroadcastKit.Contracts.csproj" />
     <ProjectReference Include="..\..\Hosting.Logging\Hosting.Logging.csproj" />
@@ -62,7 +60,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' != 'true'">
     <PluginProjects Include="..\..\Plugins\**\*.csproj" Exclude="..\..\Plugins\External\**\*.csproj" />
-    <ProjectReference Include="@(PluginProjects)" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(AgentFlowDemoUsesSdk)' == 'true' and Exists('$(AgentFlowSdkRoot)\Plugins')">
