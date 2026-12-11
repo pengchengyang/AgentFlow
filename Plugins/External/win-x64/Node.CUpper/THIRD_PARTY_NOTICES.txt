@@ -1,5 +1,0 @@
-AgentFlow external node distribution
-
-This package contains a statically linked AgentFlow C Worker Runtime and cJSON.
-cJSON is distributed under the MIT License. See SDK/C/Third_Party/Cjson/LICENSE.
-The Release build statically links the MSVC C/C++ runtime where supported.
